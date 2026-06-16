@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>虾闹江湖 · 夏日麻辣派对·夜宵特惠</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body {
+    background: linear-gradient(135deg, #FFF5EE 0%, #F4A261 30%, #E76F51 70%, #C0392B 100%);
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+  }
+
+  /* ========== 手机画框（9:16 竖屏，360×640） ========== */
+  .phone {
+    position: relative;
+    width: 360px;
+    height: 640px;
+    border-radius: 32px;
+    box-shadow: 0 20px 60px rgba(192,57,43,0.4), 0 0 0 8px rgba(255,245,238,0.6);
+    overflow: hidden;
+    cursor: pointer;
+    background: #FFF5EE;
+  }
+
+  /* Layer 1: 背景图（中 panel，含 logo + 主角 + 场景） */
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+
+  /* ========== 5 张 AI 切图 sprite 卡（共用样式） ========== */
+  .card {
+    position: absolute;
+    width: 78px;
+    height: 105px;
+    object-fit: contain;
+    transform-origin: center center;
+    pointer-events: none;
+    filter: drop-shadow(0 6px 12px rgba(192,57,43,0.35));
+    transition:
+      left 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
+      top 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
+      transform 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
+      width 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
+      height 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00);
+  }
+  .card-rare {
+    filter: drop-shadow(0 0 12px rgba(231,111,81,0.6)) drop-shadow(0 6px 12px rgba(192,57,43,0.35));
+  }
+
+  /* 3 等级缩放（沿用 triptych 左 panel 视觉） */
+  .card.tier-outer  { transform: translate(-50%, -50%) scale(0.86); z-index: 3; }
+  .card.tier-inner  { transform: translate(-50%, -50%) scale(1.00); z-index: 4; }
+  .card.tier-center { transform: translate(-50%, -50%) scale(1.18); z-index: 5; }
+
+  /* 收拢状态：所有卡 → 水平等大（inner），top 47% */
+  .card.collapsed {
+    top: 47% !important;
+    width: 100px !important;
+    height: 134px !important;
+    transform: translate(-50%, -50%) scale(1.00) !important;
+    z-index: 4 !important;
+  }
+  .card.fade-out { opacity: 0; }
+
+  /* Layer 3: "立即抽奖" 按钮（红橙渐变更热情） */
+  .draw-btn {
+    position: absolute;
+    left: 50%;
+    bottom: 6%;
+    transform: translateX(-50%);
+    z-index: 20;
+    padding: 12px 36px;
+    background: linear-gradient(180deg, #E76F51 0%, #C0392B 100%);
+    color: #FFF5EE;
+    border: 2.5px solid #FFF5EE;
+    border-radius: 30px;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(192,57,43,0.7), 0 2px 4px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.3);
+    cursor: pointer;
+    pointer-events: none;
+    transition: opacity 0.3s, transform 0.3s, box-shadow 0.3s;
+    animation: btnPulse 2s ease-in-out infinite;
+  }
+  @keyframes btnPulse {
+    0%, 100% { box-shadow: 0 8px 24px rgba(192,57,43,0.7), 0 2px 4px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.3); }
+    50%      { box-shadow: 0 10px 32px rgba(231,111,81,0.9), 0 4px 8px rgba(0,0,0,0.2), 0 0 24px rgba(231,111,81,0.4), inset 0 1px 0 rgba(255,255,255,0.3); }
+  }
+  .draw-btn.hidden {
+    opacity: 0;
+    transform: translateX(-50%) translateY(20px);
+    pointer-events: none;
+  }
+
+  /* ========== 老虎机 viewport ========== */
+  .reel-viewport {
+    position: absolute;
+    top: 36%; left: 0; right: 0;
+    height: 23%;
+    overflow: hidden;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .reel-viewport.active { opacity: 1; }
+  .reel-viewport::after {
+    content: ""; position: absolute;
+    top: 0; bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 2px;
+    background: #E76F51;
+    box-shadow: 0 0 8px #E76F51;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .reel {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) translateX(0);
+    display: flex;
+    align-items: center;
+    height: 100%;
+    will-change: transform;
+  }
+  .reel .card {
+    position: relative;
+    left: auto; top: auto;
+    width: 100px; height: 134px;
+    flex-shrink: 0;
+    margin: 0 4px;
+  }
+  .reel .card.tier-outer  { transform: scale(0.86); }
+  .reel .card.tier-inner  { transform: scale(1.00); }
+  .reel .card.tier-center { transform: scale(1.18); z-index: 5; }
+  .reel .card.collapsed { transform: scale(1.00) !important; }
+
+  /* ========== 中奖弹窗 ========== */
+  .result-popup {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .result-popup.show { display: flex; animation: fadeIn 0.4s; }
+  .result-card {
+    width: 240px;
+    background: #FFF5EE;
+    border: 3px solid #E76F51;
+    border-radius: 20px;
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(231,111,81,0.6);
+    animation: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+  }
+  .result-card .close {
+    position: absolute; top: 8px; right: 12px;
+    background: none; border: none;
+    font-size: 22px; color: #C0392B;
+    cursor: pointer; opacity: 0.5;
+  }
+  .result-title { font-size: 14px; color: #C0392B; opacity: 0.7; margin-bottom: 8px; }
+  .result-card-img { width: 100px; height: 134px; margin: 8px auto; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(192,57,43,0.3)); }
+  .result-name { font-size: 18px; font-weight: 800; color: #C0392B; margin-top: 8px; }
+  .result-discount { font-size: 28px; font-weight: 800; color: #E76F51; margin: 4px 0; }
+  .result-tip { font-size: 12px; color: #C0392B; opacity: 0.6; margin-top: 8px; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <div class="phone" id="phone">
+    <!-- Layer 1: 背景图（中 panel） -->
+    <img class="bg" src="background-hires.png" alt="" />
+
+    <!-- Layer 2: 5 张 AI 切图 sprite（default 弧形） -->
+    <div id="cardsArc"></div>
+
+    <!-- Layer 3: "立即抽奖" 按钮 -->
+    <button class="draw-btn" id="drawBtn">立即抽奖</button>
+
+    <!-- Layer 4: 老虎机 viewport -->
+    <div class="reel-viewport" id="reelViewport">
+      <div class="reel" id="reel"></div>
+    </div>
+
+    <!-- 中奖弹窗 -->
+    <div class="result-popup" id="popup">
+      <div class="result-card">
+        <button class="close" id="closePopup">×</button>
+        <div class="result-title">恭喜抽中</div>
+        <img class="result-card-img" id="popupCard" src="" alt="" />
+        <div class="result-name" id="popupName">微辣尝鲜券</div>
+        <div class="result-discount" id="popupDiscount">9折</div>
+        <div class="result-tip">到店出示即可享受</div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import { COUPONS, ARC_ORDER, POSITION_TIER, ARC_POSITIONS, weightedPick, PityCounter, SlotLayout, ANIM, SLOT_WINNER_INDEX } from './game.js';
+
+const phone = document.getElementById('phone');
+const cardsArc = document.getElementById('cardsArc');
+const drawBtn = document.getElementById('drawBtn');
+const reelViewport = document.getElementById('reelViewport');
+const reel = document.getElementById('reel');
+const popup = document.getElementById('popup');
+const popupCard = document.getElementById('popupCard');
+const popupName = document.getElementById('popupName');
+const popupDiscount = document.getElementById('popupDiscount');
+const closePopup = document.getElementById('closePopup');
+
+const pity = new PityCounter();
+let isSpinning = false;
+
+// sprite 文件映射：C1→card-1, C3→card-2, C5→card-3, C4→card-4, C2→card-5
+const SPRITE_FILE = { C1: 1, C3: 2, C5: 3, C4: 4, C2: 5 };
+
+// ====== 创建 AI 切图 sprite 卡 DOM ======
+function createCardEl(coupon) {
+  const img = document.createElement('img');
+  img.className = `card ${coupon.rare ? 'card-rare' : ''}`;
+  img.src = `cards/card-${SPRITE_FILE[coupon.id]}.png`;
+  img.alt = `${coupon.name} ${coupon.discount}`;
+  img.dataset.id = coupon.id;
+  return img;
+}
+
+// ====== 渲染 default 状态的 5 张卡（弧形布局） ======
+function renderArcCards() {
+  cardsArc.innerHTML = '';
+  ARC_ORDER.forEach((id, idx) => {
+    const coupon = COUPONS.find(c => c.id === id);
+    const posKey = `P${idx + 1}`;
+    const pos = ARC_POSITIONS[posKey];
+    const el = createCardEl(coupon);
+    el.classList.add(`tier-${pos.tier}`);
+    el.style.left = `${pos.x}%`;
+    el.style.top = `${pos.y}%`;
+    cardsArc.appendChild(el);
+  });
+}
+renderArcCards();
+
+// ====== 渲染老虎机 reel ======
+function renderReel(winnerId) {
+  reel.innerHTML = '';
+  const layout = SlotLayout.build(winnerId);
+  layout.forEach((card, idx) => {
+    const coupon = COUPONS.find(c => c.id === card.id);
+    const tier = idx === SLOT_WINNER_INDEX ? 'center' : POSITION_TIER[card.position];
+    const el = createCardEl(coupon);
+    el.classList.add(`tier-${tier}`);
+    reel.appendChild(el);
+  });
+}
+
+// ====== 点击触发抽奖 ======
+phone.addEventListener('click', () => {
+  if (isSpinning) return;
+  isSpinning = true;
+  drawBtn.classList.add('hidden');
+
+  // 1. 加权随机选
+  const expected = weightedPick();
+  const result = pity.apply(expected);
+
+  // 2. 5 张卡从弧形收拢到水平（等大 inner）
+  document.querySelectorAll('#cardsArc .card').forEach(c => c.classList.add('collapsed'));
+
+  // 3. 1500ms 收拢动画后 → 切到老虎机
+  setTimeout(() => {
+    document.querySelectorAll('#cardsArc .card').forEach(c => c.classList.add('fade-out'));
+    reelViewport.classList.add('active');
+    renderReel(result.id);
+
+    // 4. 触发老虎机滚动
+    const cardWidth = 108;
+    const offset = SlotLayout.finalOffset(cardWidth);
+    reel.style.transition = `transform ${ANIM.SPIN_DURATION}ms ${ANIM.SPIN_EASING}`;
+    void reel.offsetWidth;
+    reel.style.transform = `translate(-50%, -50%) translateX(${offset}px)`;
+
+    // 5. 老虎机停止后显示弹窗
+    setTimeout(() => {
+      showResult(result);
+      isSpinning = false;
+    }, ANIM.SPIN_DURATION + 200);
+  }, ANIM.COLLAPSE_DURATION);
+});
+
+function showResult(coupon) {
+  popupCard.src = `cards/card-${SPRITE_FILE[coupon.id]}.png`;
+  popupName.textContent = coupon.name;
+  popupDiscount.textContent = coupon.discount;
+  popup.classList.add('show');
+}
+
+closePopup.addEventListener('click', (e) => {
+  e.stopPropagation();
+  popup.classList.remove('show');
+  // 重置
+  setTimeout(() => {
+    document.querySelectorAll('#cardsArc .card').forEach(c => {
+      c.classList.remove('collapsed', 'fade-out');
+    });
+    reelViewport.classList.remove('active');
+    reel.style.transition = 'none';
+    reel.style.transform = 'translate(-50%, -50%) translateX(0)';
+    drawBtn.classList.remove('hidden');
+  }, 300);
+});
+
+// 暴露给测试
+window.__game = { COUPONS, weightedPick, PityCounter, SlotLayout, ARC_ORDER };
+</script>
+</body>
+</html>
