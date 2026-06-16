@@ -25,10 +25,9 @@
     background: #FFF5EE;
   }
 
-  /* Layer 1: 背景图（中 panel，含 logo + 主角 + 场景） */
   .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 
-  /* ========== 5 张 AI 切图 sprite 卡（共用样式） ========== */
+  /* ========== 5 张 sprite 卡（共用基础样式） ========== */
   .card {
     position: absolute;
     width: 78px;
@@ -37,33 +36,58 @@
     transform-origin: center center;
     pointer-events: none;
     filter: drop-shadow(0 6px 12px rgba(192,57,43,0.35));
-    transition:
-      left 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
-      top 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
-      transform 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
-      width 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00),
-      height 1.5s cubic-bezier(0.40, 0.80, 0.74, 1.00);
+    will-change: left, top, transform;
   }
   .card-rare {
     filter: drop-shadow(0 0 12px rgba(231,111,81,0.6)) drop-shadow(0 6px 12px rgba(192,57,43,0.35));
   }
 
-  /* 3 等级缩放（沿用 triptych 左 panel 视觉） */
+  /* Arc 默认状态（3 等级缩放） */
   .card.tier-outer  { transform: translate(-50%, -50%) scale(0.86); z-index: 3; }
   .card.tier-inner  { transform: translate(-50%, -50%) scale(1.00); z-index: 4; }
   .card.tier-center { transform: translate(-50%, -50%) scale(1.18); z-index: 5; }
 
-  /* 收拢状态：所有卡 → 水平等大（inner），top 47% */
-  .card.collapsed {
-    top: 47% !important;
-    width: 100px !important;
-    height: 134px !important;
-    transform: translate(-50%, -50%) scale(1.00) !important;
+  /* === 拉齐到滚动轨道 === */
+  /* 5 张卡均匀分布，Y 统一 50%，scale 1.0 (TRACK_POSITIONS 控制 left/top) */
+  .card.snapping {
+    transition: left 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+                top  0.4s cubic-bezier(0.33, 1, 0.68, 1),
+                transform 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+                width 0.4s cubic-bezier(0.33, 1, 0.68, 1),
+                height 0.4s cubic-bezier(0.33, 1, 0.68, 1);
+    transform: translate(-50%, -50%) scale(1.0) !important;
     z-index: 4 !important;
   }
-  .card.fade-out { opacity: 0; }
 
-  /* Layer 3: "立即抽奖" 按钮（红橙渐变更热情） */
+  /* === 中奖揭示 === */
+  @keyframes revealPop {
+    0%   { transform: translate(-50%, -50%) scale(1.0); }
+    100% { transform: translate(-50%, -50%) scale(1.08); }
+  }
+  @keyframes revealSway1 {
+    0%   { transform: translate(-50%, -50%) scale(1.08) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) scale(1.08) rotate(-4deg); }
+  }
+  @keyframes revealSway2 {
+    0%   { transform: translate(-50%, -50%) scale(1.08) rotate(-4deg); }
+    100% { transform: translate(-50%, -50%) scale(1.08) rotate(3deg); }
+  }
+  @keyframes revealSway3 {
+    0%   { transform: translate(-50%, -50%) scale(1.08) rotate(3deg); }
+    100% { transform: translate(-50%, -50%) scale(1.08) rotate(0deg); }
+  }
+  @keyframes revealSettle {
+    0%   { transform: translate(-50%, -50%) scale(1.08); }
+    100% { transform: translate(-50%, -50%) scale(1.0); }
+  }
+  .card.revealing { z-index: 6 !important; }
+  .card.revealing-pop    { animation: revealPop 0.16s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+  .card.revealing-sway-1 { animation: revealSway1 0.08s ease-in forwards; }
+  .card.revealing-sway-2 { animation: revealSway2 0.08s ease-in forwards; }
+  .card.revealing-sway-3 { animation: revealSway3 0.08s ease-in forwards; }
+  .card.revealing-settle { animation: revealSettle 0.18s cubic-bezier(0.55, 0, 0.55, 1) forwards; }
+
+  /* 抽奖按钮 */
   .draw-btn {
     position: absolute;
     left: 50%;
@@ -95,11 +119,11 @@
     pointer-events: none;
   }
 
-  /* ========== 老虎机 viewport ========== */
+  /* === 老虎机 viewport === */
   .reel-viewport {
     position: absolute;
-    top: 36%; left: 0; right: 0;
-    height: 23%;
+    top: 38%; left: 0; right: 0;
+    height: 22%;
     overflow: hidden;
     z-index: 10;
     opacity: 0;
@@ -128,16 +152,14 @@
   .reel .card {
     position: relative;
     left: auto; top: auto;
-    width: 100px; height: 134px;
+    width: 78px;
+    height: 105px;
     flex-shrink: 0;
     margin: 0 4px;
+    transform: scale(1.0);
   }
-  .reel .card.tier-outer  { transform: scale(0.86); }
-  .reel .card.tier-inner  { transform: scale(1.00); }
-  .reel .card.tier-center { transform: scale(1.18); z-index: 5; }
-  .reel .card.collapsed { transform: scale(1.00) !important; }
 
-  /* ========== 中奖弹窗 ========== */
+  /* === 中奖弹窗 === */
   .result-popup {
     position: absolute;
     inset: 0;
@@ -167,7 +189,7 @@
     cursor: pointer; opacity: 0.5;
   }
   .result-title { font-size: 14px; color: #C0392B; opacity: 0.7; margin-bottom: 8px; }
-  .result-card-img { width: 100px; height: 134px; margin: 8px auto; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(192,57,43,0.3)); }
+  .result-card-img { width: 78px; height: 105px; margin: 8px auto; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(192,57,43,0.3)); }
   .result-name { font-size: 18px; font-weight: 800; color: #C0392B; margin-top: 8px; }
   .result-discount { font-size: 28px; font-weight: 800; color: #E76F51; margin: 4px 0; }
   .result-tip { font-size: 12px; color: #C0392B; opacity: 0.6; margin-top: 8px; }
@@ -184,16 +206,16 @@
     <!-- Layer 1: 背景图（中 panel） -->
     <img class="bg" src="background-hires.png" alt="" />
 
-    <!-- Layer 2: 5 张 AI 切图 sprite（default 弧形） -->
+    <!-- Layer 2: 5 张 sprite 卡（默认弧形 → snap-to → scroll） -->
     <div id="cardsArc"></div>
 
-    <!-- Layer 3: "立即抽奖" 按钮 -->
-    <button class="draw-btn" id="drawBtn">立即抽奖</button>
-
-    <!-- Layer 4: 老虎机 viewport -->
+    <!-- Layer 3: 老虎机 viewport（snap-to 后出现） -->
     <div class="reel-viewport" id="reelViewport">
       <div class="reel" id="reel"></div>
     </div>
+
+    <!-- 抽奖按钮 -->
+    <button class="draw-btn" id="drawBtn">立即抽奖</button>
 
     <!-- 中奖弹窗 -->
     <div class="result-popup" id="popup">
@@ -209,7 +231,10 @@
   </div>
 
 <script type="module">
-import { COUPONS, ARC_ORDER, POSITION_TIER, ARC_POSITIONS, weightedPick, PityCounter, SlotLayout, ANIM, SLOT_WINNER_INDEX } from './game.js';
+import {
+  COUPONS, ARC_ORDER, POSITION_TIER, ARC_POSITIONS, TRACK_POSITIONS,
+  weightedPick, PityCounter, SlotLayout, ANIM, REEL_STEP,
+} from './game.js';
 
 const phone = document.getElementById('phone');
 const cardsArc = document.getElementById('cardsArc');
@@ -228,7 +253,7 @@ let isSpinning = false;
 // sprite 文件映射：C1→card-1, C3→card-2, C5→card-3, C4→card-4, C2→card-5
 const SPRITE_FILE = { C1: 1, C3: 2, C5: 3, C4: 4, C2: 5 };
 
-// ====== 创建 AI 切图 sprite 卡 DOM ======
+// ====== 创建 sprite 卡 DOM ======
 function createCardEl(coupon) {
   const img = document.createElement('img');
   img.className = `card ${coupon.rare ? 'card-rare' : ''}`;
@@ -249,6 +274,7 @@ function renderArcCards() {
     el.classList.add(`tier-${pos.tier}`);
     el.style.left = `${pos.x}%`;
     el.style.top = `${pos.y}%`;
+    el.dataset.posKey = posKey;
     cardsArc.appendChild(el);
   });
 }
@@ -258,13 +284,82 @@ renderArcCards();
 function renderReel(winnerId) {
   reel.innerHTML = '';
   const layout = SlotLayout.build(winnerId);
-  layout.forEach((card, idx) => {
+  layout.forEach((card) => {
     const coupon = COUPONS.find(c => c.id === card.id);
-    const tier = idx === SLOT_WINNER_INDEX ? 'center' : POSITION_TIER[card.position];
     const el = createCardEl(coupon);
-    el.classList.add(`tier-${tier}`);
     reel.appendChild(el);
   });
+}
+
+// ====== 工具：snap-to 阶段：5 张卡移到滚动轨道 ======
+function snapToTrack() {
+  const cards = cardsArc.querySelectorAll('.card');
+  cards.forEach((el) => {
+    const posKey = el.dataset.posKey;
+    const pos = TRACK_POSITIONS[posKey];
+    el.classList.add('snapping');
+    el.style.left = `${pos.x}%`;
+    el.style.top = `${pos.y}%`;
+  });
+}
+
+// ====== 工具：重置回 arc 状态（弹窗关闭时调用，无 transition） ======
+function resetToArc(instant = true) {
+  const cards = cardsArc.querySelectorAll('.card');
+  if (instant) {
+    // 关闭 transition，立即回 arc
+    cards.forEach((el) => {
+      el.style.transition = 'none';
+      el.classList.remove('snapping', 'revealing', 'revealing-pop', 'revealing-sway-1', 'revealing-sway-2', 'revealing-sway-3', 'revealing-settle');
+      const posKey = el.dataset.posKey;
+      const pos = ARC_POSITIONS[posKey];
+      el.style.left = `${pos.x}%`;
+      el.style.top = `${pos.y}%`;
+    });
+    // 强制 reflow + 恢复 transition
+    void phone.offsetWidth;
+    cards.forEach((el) => { el.style.transition = ''; });
+  } else {
+    cards.forEach((el) => {
+      el.classList.remove('snapping', 'revealing', 'revealing-pop', 'revealing-sway-1', 'revealing-sway-2', 'revealing-sway-3', 'revealing-settle');
+      const posKey = el.dataset.posKey;
+      const pos = ARC_POSITIONS[posKey];
+      el.style.left = `${pos.x}%`;
+      el.style.top = `${pos.y}%`;
+    });
+  }
+  // 重置 reel
+  reel.style.transition = 'none';
+  reel.style.transform = 'translate(-50%, -50%) translateX(0)';
+  reelViewport.classList.remove('active');
+  reel.innerHTML = '';
+  drawBtn.classList.remove('hidden');
+}
+
+// ====== 中奖揭示动画 ======
+function revealWinner(cardEl) {
+  // 4 段动画：pop → sway1 → sway2 → sway3 → settle
+  const D = { pop: 160, sway: 80, settle: 180 };
+  cardEl.classList.add('revealing', 'revealing-pop');
+  setTimeout(() => {
+    cardEl.classList.remove('revealing-pop');
+    cardEl.classList.add('revealing-sway-1');
+    setTimeout(() => {
+      cardEl.classList.remove('revealing-sway-1');
+      cardEl.classList.add('revealing-sway-2');
+      setTimeout(() => {
+        cardEl.classList.remove('revealing-sway-2');
+        cardEl.classList.add('revealing-sway-3');
+        setTimeout(() => {
+          cardEl.classList.remove('revealing-sway-3');
+          cardEl.classList.add('revealing-settle');
+          setTimeout(() => {
+            cardEl.classList.remove('revealing-settle');
+          }, D.settle);
+        }, D.sway);
+      }, D.sway);
+    }, D.sway);
+  }, D.pop);
 }
 
 // ====== 点击触发抽奖 ======
@@ -277,28 +372,43 @@ phone.addEventListener('click', () => {
   const expected = weightedPick();
   const result = pity.apply(expected);
 
-  // 2. 5 张卡从弧形收拢到水平（等大 inner）
-  document.querySelectorAll('#cardsArc .card').forEach(c => c.classList.add('collapsed'));
+  // 2. snap-to 阶段：5 张卡拉到滚动轨道（400ms）
+  snapToTrack();
 
-  // 3. 1500ms 收拢动画后 → 切到老虎机
+  // 3. snap-to 完成后，停顿 200ms，再切到 reel
   setTimeout(() => {
-    document.querySelectorAll('#cardsArc .card').forEach(c => c.classList.add('fade-out'));
-    reelViewport.classList.add('active');
-    renderReel(result.id);
+    // 隐藏 arc cards
+    cardsArc.querySelectorAll('.card').forEach((c) => {
+      c.style.transition = 'opacity 0.3s';
+      c.style.opacity = '0';
+    });
 
-    // 4. 触发老虎机滚动
-    const cardWidth = 108;
-    const offset = SlotLayout.finalOffset(cardWidth);
-    reel.style.transition = `transform ${ANIM.SPIN_DURATION}ms ${ANIM.SPIN_EASING}`;
-    void reel.offsetWidth;
-    reel.style.transform = `translate(-50%, -50%) translateX(${offset}px)`;
-
-    // 5. 老虎机停止后显示弹窗
+    // 构建 reel
     setTimeout(() => {
-      showResult(result);
-      isSpinning = false;
-    }, ANIM.SPIN_DURATION + 200);
-  }, ANIM.COLLAPSE_DURATION);
+      renderReel(result.id);
+      reelViewport.classList.add('active');
+
+      // 4. scroll 阶段：reel translateX
+      const offset = SlotLayout.finalOffset(78, 8, 35, 40);
+      reel.style.transition = `transform ${ANIM.SPIN_DURATION}ms ${ANIM.SPIN_EASING}`;
+      void reel.offsetWidth;
+      reel.style.transform = `translate(-50%, -50%) translateX(${offset}px)`;
+
+      // 5. scroll 完成后：定位 winner 卡，做 reveal
+      setTimeout(() => {
+        // winner 卡是 reel 上 index 35 (即 reel 第 36 张)
+        const winnerCard = reel.children[35];
+        if (winnerCard) {
+          revealWinner(winnerCard);
+        }
+        // reveal 完成后弹窗
+        setTimeout(() => {
+          showResult(result);
+          isSpinning = false;
+        }, ANIM.REVEAL_DURATION);
+      }, ANIM.SPIN_DURATION);
+    }, 300);
+  }, ANIM.SNAP_DURATION + ANIM.SNAP_HOLD);
 });
 
 function showResult(coupon) {
@@ -311,16 +421,10 @@ function showResult(coupon) {
 closePopup.addEventListener('click', (e) => {
   e.stopPropagation();
   popup.classList.remove('show');
-  // 重置
+  // 重置：立即回 arc（无 transition），按钮恢复
   setTimeout(() => {
-    document.querySelectorAll('#cardsArc .card').forEach(c => {
-      c.classList.remove('collapsed', 'fade-out');
-    });
-    reelViewport.classList.remove('active');
-    reel.style.transition = 'none';
-    reel.style.transform = 'translate(-50%, -50%) translateX(0)';
-    drawBtn.classList.remove('hidden');
-  }, 300);
+    resetToArc(true);
+  }, 100);
 });
 
 // 暴露给测试

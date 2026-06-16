@@ -1,6 +1,5 @@
-// game.js - 虾闹江湖 / 5 张小龙虾券弧形抽奖
+// game.js - 虾闹江湖 / 5 张小龙虾券老虎机抽奖
 // 纯逻辑层, 浏览器和 node 通用 (ES module)
-// 不依赖 DOM / localStorage, 全部走参数, 方便单测
 
 // ===== 5 张小龙虾券（按优惠力度从低到高: C1 < C2 < C3 < C4 < C5）=====
 // 视觉顺序（左→右 沿弧线）: C1 → C3 → C5 → C4 → C2
@@ -15,49 +14,63 @@ export const COUPONS = [
 // 卡位视觉位置顺序（左→右 沿弧线）
 export const ARC_ORDER = ['C1', 'C3', 'C5', 'C4', 'C2'];
 
-// 卡位等级（3 等级等比缩放）
-export const TIER_SCALE = {
-  outer: 0.86,  // S1: C1, C2
-  inner: 1.00,  // S2: C3, C4
-  center: 1.18, // S3: C5
+// 卡位 tier 映射
+export const POSITION_TIER = {
+  P1: 'outer',  // C1
+  P2: 'inner',  // C3
+  P3: 'center', // C5
+  P4: 'inner',  // C4
+  P5: 'outer',  // C2
 };
 
-// 卡位 tier 映射（基于视觉位置 + 优惠力度）
-export const POSITION_TIER = {
-  P1: 'outer',  // C1 (9折)
-  P2: 'inner',  // C3 (7折)
-  P3: 'center', // C5 (5折)
-  P4: 'inner',  // C4 (6折)
-  P5: 'outer',  // C2 (8折)
+export const TIER_SCALE = { outer: 0.86, inner: 1.00, center: 1.18 };
+
+// ===== 弧形布局：5 张卡在 default 状态的位置（phone canvas 360×640，百分比）=====
+// 视觉上：中间大、两边小，弧形排列
+export const ARC_POSITIONS = {
+  P1: { x: 14, y: 78, tier: 'outer'  },
+  P2: { x: 32, y: 73, tier: 'inner'  },
+  P3: { x: 50, y: 68, tier: 'center' },
+  P4: { x: 68, y: 73, tier: 'inner'  },
+  P5: { x: 86, y: 78, tier: 'outer'  },
+};
+
+// ===== 滚动轨道：snap-to 后的统一布局（参考 godot spec 4.2）=====
+// 5 张卡均匀分布，Y 统一，scale 1.0
+// phone 360 宽，卡宽 78px，间距 8px，5 张占 5*78 + 4*8 = 422px
+// 第 1 张中心 x = (360 - 422)/2 + 39 = 77, 步长 86
+// 第 3 张中心 x = 77 + 2*86 = 249 (中央)
+// reel 起始 y = 50%（reel-viewport 中央）
+export const TRACK_POSITIONS = {
+  P1: { x:  8, y: 50, tier: 'inner' },
+  P2: { x: 28, y: 50, tier: 'inner' },
+  P3: { x: 50, y: 50, tier: 'inner' },  // 中央
+  P4: { x: 72, y: 50, tier: 'inner' },
+  P5: { x: 92, y: 50, tier: 'inner' },
+};
+
+export const RARE_WEIGHT_THRESHOLD = 15;
+export const DAILY_FREE_DRAWS = 3;
+export const PITY_THRESHOLD = 10;
+
+// ===== 动画常量（参考 godot spec 4.x）=====
+export const ANIM = {
+  SNAP_DURATION: 400,        // 拉齐动画 (spec 4.2: 0.4s)
+  SNAP_EASING: 'cubic-bezier(0.33, 1, 0.68, 1)',  // EASE_OUT
+  SNAP_HOLD: 200,            // 拉齐后停顿 (spec 4.2: 0.2s)
+  SPIN_DURATION: 6000,       // 滚动 (spec 4.3: 6000ms)
+  SPIN_EASING: 'cubic-bezier(0.22, 1, 0.36, 1)',  // QUINT/EASE_OUT
+  REVEAL_DURATION: 700,      // 中奖揭示
 };
 
 // ===== 老虎机常量 =====
-export const SLOT_TOTAL_CARDS = 40;       // reel 总卡数
-export const SLOT_WINNER_INDEX = 35;      // 中奖卡在 reel 位置
+export const SLOT_TOTAL_CARDS = 40;
+export const SLOT_WINNER_INDEX = 35;
+export const REEL_CARD_WIDTH = 78;       // 滚动轨道上卡宽
+export const REEL_CARD_MARGIN = 8;       // 卡间距
+export const REEL_STEP = REEL_CARD_WIDTH + REEL_CARD_MARGIN;  // 86
 
-// ===== 5 张 sprite 卡在 default 状态的位置（弧形布局，复刻 triptych 左 panel）=====
-// x, y 是中心点坐标（百分比，相对 phone canvas 360×640）
-// 顺序对应 ARC_ORDER：[C1, C3, C5, C4, C2] = [9折, 7折, 5折, 6折, 8折]
-export const ARC_POSITIONS = {
-  P1: { x: 14, y: 78, tier: 'outer'  },  // C1 (9折)   最左
-  P2: { x: 32, y: 73, tier: 'inner'  },  // C3 (7折)   左中
-  P3: { x: 50, y: 68, tier: 'center' },  // C5 (5折)   中心
-  P4: { x: 68, y: 73, tier: 'inner'  },  // C4 (6折)   右中
-  P5: { x: 86, y: 78, tier: 'outer'  },  // C2 (8折)   最右
-};
-export const RARE_WEIGHT_THRESHOLD = 15;  // weight <= 15 视为稀有
-export const DAILY_FREE_DRAWS = 3;        // 每天免费次数
-export const PITY_THRESHOLD = 10;         // 连抽 10 次必出稀有
-
-// ===== 动画常量（参考爱奇艺动效） =====
-export const ANIM = {
-  COLLAPSE_DURATION: 1500,   // 0-1500ms 收拢动画
-  SPIN_DURATION: 5000,       // 1500-6500ms 老虎机滚动
-  COLLAPSE_EASING: 'cubic-bezier(0.40, 0.80, 0.74, 1.00)',  // 爱奇艺缓动
-  SPIN_EASING: 'cubic-bezier(0.06, 0.00, 0.00, 1.00)',      // 急速减速（老虎机）
-};
-
-// ===== 加权随机抽（可注入随机源） =====
+// ===== 加权随机抽 =====
 export function weightedPick(coupons = COUPONS, rand = Math.random) {
   const total = coupons.reduce((s, c) => s + c.weight, 0);
   let r = rand() * total;
@@ -68,7 +81,7 @@ export function weightedPick(coupons = COUPONS, rand = Math.random) {
   return coupons[coupons.length - 1];
 }
 
-// ===== 保底逻辑：连抽 N 次没出稀有 → 强制出稀有 =====
+// ===== 保底逻辑 =====
 export class PityCounter {
   constructor(threshold = PITY_THRESHOLD) {
     this.threshold = threshold;
@@ -115,8 +128,22 @@ export class DailyLimit {
   }
 }
 
-// ===== 老虎机 reel 布局计算 =====
-// 给定 winnerId, 计算 40 张卡数组, 让 winner 落在 SLOT_WINNER_INDEX
+// ===== 老虎机 reel 布局（参考 godot spec 4.3）=====
+//
+// 关键设计：reel 是一个 flex 容器，所有卡排列在水平轨道上
+// 整个 reel 通过 translateX 滚动
+// winner 卡的中心要对齐 viewport 中心（reel 中轴）
+//
+// 几何关系：
+//   reel 起点 = 父容器 50% - reel 总宽 / 2 + translateX
+//   card N 中心 = reel 起点 + N*step + cardWidth/2
+//   要 card N 中心 = 父容器 50%:
+//     父容器 50% = 父容器 50% - reelWidth/2 + offset + N*step + cardWidth/2
+//     0 = -reelWidth/2 + offset + N*step + cardWidth/2
+//     offset = reelWidth/2 - N*step - cardWidth/2
+//
+// 其中 reelWidth = total * step
+//
 export class SlotLayout {
   static build(winnerId, total = SLOT_TOTAL_CARDS) {
     const ordered = ARC_ORDER.map(id => COUPONS.find(c => c.id === id));
@@ -124,11 +151,11 @@ export class SlotLayout {
     for (let i = 0; i < total; i++) {
       const idx = i % ordered.length;
       const c = ordered[idx];
-      const positionKey = `P${idx + 1}`;
+      const posKey = `P${idx + 1}`;
       cards.push({
         id: c.id,
-        position: positionKey,
-        tier: POSITION_TIER[positionKey],
+        position: posKey,
+        tier: POSITION_TIER[posKey],
       });
     }
     // 重排最后 5 张, 让 winner 落在 SLOT_WINNER_INDEX
@@ -143,12 +170,23 @@ export class SlotLayout {
     }
     return cards;
   }
-  static finalOffset(cardWidth, winnerIndex = SLOT_WINNER_INDEX) {
-    return -(winnerIndex * cardWidth);
-  }
-}
 
-// ===== 收拢动画：5 张卡从 3 等级 → 统一 S2 大小 =====
-export function getCollapsedTier(currentTier) {
-  return 'inner';  // 收拢后所有卡都是 inner (S2 = 1.00x)
+  /**
+   * 修正后的 finalOffset：让 winner 卡中心精确对齐 reel 中轴
+   * @param cardWidth 单卡显示宽度
+   * @param cardMargin 卡间距
+   * @param winnerIndex 中奖卡在 reel 上的索引
+   * @param total reel 总卡数
+   * @returns translateX 偏移量（负数 = 向左）
+   */
+  static finalOffset(cardWidth, cardMargin, winnerIndex, total) {
+    const step = cardWidth + cardMargin;
+    const reelWidth = total * step;
+    // 推导：reel 中心 = 父容器中轴 + offset
+    // card N 中心 = reel 中心 - reelWidth/2 + N*step + cardWidth/2
+    // 要 card N 中心 = reel 中心:
+    //   0 = -reelWidth/2 + N*step + cardWidth/2
+    //   offset = reelWidth/2 - N*step - cardWidth/2
+    return reelWidth / 2 - winnerIndex * step - cardWidth / 2;
+  }
 }

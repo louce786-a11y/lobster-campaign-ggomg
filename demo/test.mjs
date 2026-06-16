@@ -4,10 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  COUPONS, ARC_ORDER, TIER_SCALE, POSITION_TIER,
+  COUPONS, ARC_ORDER, TIER_SCALE, POSITION_TIER, ARC_POSITIONS, TRACK_POSITIONS,
   SLOT_TOTAL_CARDS, SLOT_WINNER_INDEX, RARE_WEIGHT_THRESHOLD,
   DAILY_FREE_DRAWS, PITY_THRESHOLD,
-  weightedPick, PityCounter, DailyLimit, SlotLayout, getCollapsedTier,
+  weightedPick, PityCounter, DailyLimit, SlotLayout,
 } from './game.js';
 
 // ===== 1. 数据完整性 =====
@@ -156,14 +156,39 @@ test('SlotLayout: P3 位置对应 center tier', () => {
   for (const c of p3) assert.equal(c.tier, 'center');
 });
 
-test('SlotLayout: finalOffset 返回负数（向左偏移）', () => {
-  const offset = SlotLayout.finalOffset(116);
-  assert.ok(offset < 0);
+test('SlotLayout: finalOffset 让 winner 卡中心对齐 reel 中轴', () => {
+  // 新公式：reelWidth/2 - winnerIndex*step - cardWidth/2
+  // 验证：offset + reelWidth/2 - winnerIndex*step - cardWidth/2 = 0
+  const cardWidth = 78;
+  const cardMargin = 8;
+  const step = cardWidth + cardMargin;  // 86
+  const total = 40;
+  const reelWidth = total * step;  // 3440
+  const offset = SlotLayout.finalOffset(cardWidth, cardMargin, 35, total);
+  // card 35 中心相对 reel 起点 = 35*86 + 39 = 3049
+  // reel 起点 = 父容器 50% - reelWidth/2 + offset = 50% - 1720 + offset
+  // card 35 中心 = reel 起点 + 35*86 + 39 = 父容器 50% - 1720 + offset + 3049
+  //             = 父容器 50% + 1329 + offset
+  // 要 card 35 中心 = 父容器 50% (中轴): offset = -1329
+  assert.equal(offset, -1329);
 });
 
-// ===== 7. 收拢动画 =====
-test('getCollapsedTier: 任何 tier → 收拢后都是 inner', () => {
-  assert.equal(getCollapsedTier('outer'), 'inner');
-  assert.equal(getCollapsedTier('inner'), 'inner');
-  assert.equal(getCollapsedTier('center'), 'inner');
+test('SlotLayout: finalOffset winnerIndex=0 → offset = reelWidth/2 - cardWidth/2', () => {
+  // 第 1 张卡中心 = reel 中心
+  const offset = SlotLayout.finalOffset(78, 8, 0, 40);
+  // = 40*86/2 - 0*86 - 39 = 1720 - 39 = 1681
+  assert.equal(offset, 1681);
+});
+
+// ===== 7. Snap-to 动画 =====
+test('snap-to 流程: ARC_POSITIONS → TRACK_POSITIONS → reel', () => {
+  // 验证 ARC 和 TRACK 都是 5 个位置
+  assert.equal(Object.keys(ARC_POSITIONS).length, 5);
+  assert.equal(Object.keys(TRACK_POSITIONS).length, 5);
+  // 所有 track 位置 Y 统一
+  for (const k of Object.keys(TRACK_POSITIONS)) {
+    assert.equal(TRACK_POSITIONS[k].y, 50, `${k} Y 应为 50`);
+  }
+  // P3 是中央
+  assert.equal(TRACK_POSITIONS.P3.x, 50, 'P3 应在中轴 50%');
 });
