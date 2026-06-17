@@ -1,0 +1,20 @@
+{
+  "source_three_view": "source_three_view.png",
+  "approval": {
+    "full_visual_9x16": "approval/full_visual_9x16.png",
+    "review_16x9": "approval/review_16x9.png"
+  },
+  "assets": {
+    "background_layer": "assets/background_layer.png",
+    "ui_layer": "assets/ui_layer.png",
+    "reference_full": "assets/reference_full.png"
+  },
+  "viewport": {
+    "width": 750,
+    "height": 1334
+  },
+  "crop": {
+    "panel_width": 529,
+    "panel_height": 941
+  }
+}
